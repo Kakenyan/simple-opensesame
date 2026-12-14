@@ -1,0 +1,21 @@
+# simple-opensesame
+
+SESAME 5 と Sesame Bot 3 を CANDY HOUSE Web API（インターネット経由）で解錠する Flutter アプリ。
+
+- 「オートロックを解錠」: Bot 3 のスクリプト実行（確認なし即実行）
+- 「家の鍵を解錠」: SESAME 5 解錠
+- ステータスカードをタップすると、そのデバイスだけ状態取得
+- APIコール最小化（自動取得・ポーリング・自動リトライなし、1操作=1リクエスト）で Free プランの月1,000回枠に収める設計
+
+## セットアップ
+
+1. SESAME Biz の開発者ページで API キーを取得し、各デバイスの UUID / シークレットキーを確認する
+2. アプリの設定画面に入力する（Hub 3 または Wi-Fiモジュール2 が必要）
+
+## バイナリファイルについて
+
+以下のバイナリは別途配置が必要:
+
+- `assets/fonts/NotoSansJP-Regular.otf` / `NotoSansJP-Bold.otf`（Noto Sans JP、SIL OFL 1.1。https://github.com/notofonts/noto-cjk の `Sans/SubsetOTF/JP/`）
+- `android/app/src/main/res/mipmap-*/ic_launcher.png`（アプリアイコン）
+- `android/gradle/wrapper/gradle-wrapper.jar`（`flutter create` / `gradle wrapper` で再生成可）
