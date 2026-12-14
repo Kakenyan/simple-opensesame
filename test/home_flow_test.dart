@@ -3,6 +3,7 @@ import 'dart:convert';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -96,6 +97,8 @@ Future<Storage> pumpHome(
   required http.Client client,
   MemoryStore? store,
   double textScale = 1.0,
+  String? initialAction,
+  ValueNotifier<String?>? liveAction,
 }) async {
   final storage = Storage(store ?? MemoryStore());
   await tester.pumpWidget(
@@ -110,6 +113,8 @@ Future<Storage> pumpHome(
         config: config,
         storage: storage,
         api: SesameApi(client: client),
+        initialAction: initialAction,
+        liveAction: liveAction,
       ),
     ),
   );
@@ -358,6 +363,184 @@ void main() {
         expect(find.text(entry.value), findsOneWidget);
       });
     }
+  });
+
+  group('起動アクション（ウィジェット/ショートカット）', () {
+    testWidgets('HomePage lock 初期アクション → POST 1回・GET 0回', (tester) async {
+      final log = <http.Request>[];
+      final storage = await pumpHome(
+        tester,
+        config: buildConfig(botScript: 0),
+        client: mockClient(log),
+        initialAction: launchActionLock,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(log.length, 1);
+      final req = log.single;
+      expect(req.method, 'POST');
+      expect(req.url.path, '/api/sesame2/$lockUuid/cmd');
+      expect(req.headers['x-api-key'], testApiKey);
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      expect(body['cmd'], 83);
+      expect(utf8.decode(base64.decode(body['history'] as String)), 'app-unlock');
+      expect(await storage.usageCount(), 1);
+
+      // 再ビルド・ポーリング・リトライで追加実行されない。
+      await tester.pump(const Duration(seconds: 10));
+      expect(log.length, 1);
+    });
+
+    testWidgets('HomePage bot 初期アクション → Botに POST 1回・GET 0回', (tester) async {
+      final log = <http.Request>[];
+      await pumpHome(
+        tester,
+        config: buildConfig(botScript: 3),
+        client: mockClient(log),
+        initialAction: launchActionBot,
+      );
+      await tester.pumpAndSettle();
+
+      expect(log.length, 1);
+      expect(log.single.method, 'POST');
+      expect(log.single.url.path, '/api/sesame2/$botUuid/cmd');
+      final body = jsonDecode(log.single.body) as Map<String, dynamic>;
+      expect(body['cmd'], 173);
+      expect(
+        utf8.decode(base64.decode(body['history'] as String)),
+        'app-bot3',
+      );
+    });
+
+    testWidgets('HomePage bot 初期アクション（Bot未設定）→ 0回', (tester) async {
+      final log = <http.Request>[];
+      final storage = await pumpHome(
+        tester,
+        config: buildConfig(),
+        client: mockClient(log),
+        initialAction: launchActionBot,
+      );
+      await tester.pumpAndSettle();
+
+      expect(log, isEmpty);
+      expect(await storage.usageCount(), 0);
+    });
+
+    testWidgets('HomePage アクションなし → 0回', (tester) async {
+      final log = <http.Request>[];
+      await pumpHome(
+        tester,
+        config: buildConfig(botScript: 0),
+        client: mockClient(log),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(log, isEmpty);
+    });
+
+    testWidgets('SesameUnlockApp lock 初期アクション → POST 1回・GET 0回', (tester) async {
+      final log = <http.Request>[];
+      await tester.pumpWidget(
+        SesameUnlockApp(
+          storage: Storage(
+            MemoryStore({
+              kApiKey: testApiKey,
+              kLockUuid: lockUuid,
+              kLockSecret: testSecret,
+            }),
+          ),
+          api: SesameApi(client: mockClient(log)),
+          initialAction: launchActionLock,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(log.length, 1);
+      expect(log.single.method, 'POST');
+      expect(log.single.url.path, '/api/sesame2/$lockUuid/cmd');
+    });
+
+    testWidgets('SesameUnlockApp bot 初期アクション → POST 1回・GET 0回', (tester) async {
+      final log = <http.Request>[];
+      await tester.pumpWidget(
+        SesameUnlockApp(
+          storage: Storage(
+            MemoryStore({
+              kApiKey: testApiKey,
+              kLockUuid: lockUuid,
+              kLockSecret: testSecret,
+              kBotUuid: botUuid,
+              kBotSecret: testSecret,
+              kBotScript: '2',
+            }),
+          ),
+          api: SesameApi(client: mockClient(log)),
+          initialAction: launchActionBot,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(log.length, 1);
+      expect(log.single.method, 'POST');
+      expect(log.single.url.path, '/api/sesame2/$botUuid/cmd');
+      expect((jsonDecode(log.single.body) as Map<String, dynamic>)['cmd'], 172);
+    });
+
+    testWidgets('SesameUnlockApp 設定未完了＋lock 初期アクション → 設定画面・0回', (tester) async {
+      final log = <http.Request>[];
+      await tester.pumpWidget(
+        SesameUnlockApp(
+          storage: Storage(MemoryStore()),
+          api: SesameApi(client: mockClient(log)),
+          initialAction: launchActionLock,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('設定'), findsOneWidget);
+      expect(log, isEmpty);
+    });
+
+    testWidgets('実行中の onAction は1回だけ実行し、再送しても二重POSTしない', (tester) async {
+      final log = <http.Request>[];
+      await tester.pumpWidget(
+        SesameUnlockApp(
+          storage: Storage(
+            MemoryStore({
+              kApiKey: testApiKey,
+              kLockUuid: lockUuid,
+              kLockSecret: testSecret,
+            }),
+          ),
+          api: SesameApi(client: mockClient(log)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(log, isEmpty);
+
+      void send(String action) {
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          launchActionChannel.name,
+          launchActionChannel.codec.encodeMethodCall(
+            MethodCall('onAction', action),
+          ),
+          (_) {},
+        );
+      }
+
+      send(launchActionLock);
+      await tester.pumpAndSettle();
+      expect(log.length, 1);
+      expect(log.single.method, 'POST');
+      expect(log.single.url.path, '/api/sesame2/$lockUuid/cmd');
+
+      send(launchActionLock);
+      await tester.pump();
+      expect(log.length, 1);
+      expect(find.text('少し待ってください'), findsOneWidget);
+    });
   });
 
   group('Bot 3', () {

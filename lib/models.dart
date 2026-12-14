@@ -4,6 +4,10 @@ library;
 /// Free プランの API リクエスト上限（目安表示用）。
 const int monthlyLimit = 1000;
 
+/// ウィジェット/ショートカット起動時のアクション（MainActivity の data URI と対応）。
+const String launchActionBot = 'bot';
+const String launchActionLock = 'lock';
+
 final RegExp _uuidRe = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );

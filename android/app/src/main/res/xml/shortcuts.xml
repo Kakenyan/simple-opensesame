@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="unlock_bot"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_bot_short"
+        android:shortcutLongLabel="@string/shortcut_bot_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.sesame_unlock"
+            android:targetClass="com.example.sesame_unlock.MainActivity"
+            android:data="sesame-unlock://bot" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="unlock_lock"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_lock_short"
+        android:shortcutLongLabel="@string/shortcut_lock_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.sesame_unlock"
+            android:targetClass="com.example.sesame_unlock.MainActivity"
+            android:data="sesame-unlock://lock" />
+    </shortcut>
+</shortcuts>

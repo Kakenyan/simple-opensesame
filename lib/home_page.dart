@@ -17,11 +17,19 @@ class HomePage extends StatefulWidget {
   final Storage storage;
   final SesameApi api;
 
+  /// ウィジェット/ショートカット起動時に1回だけ実行するアクション。
+  final String? initialAction;
+
+  /// 起動中に再タップされたアクション（消費後 null に戻す）。
+  final ValueNotifier<String?>? liveAction;
+
   const HomePage({
     super.key,
     required this.config,
     required this.storage,
     required this.api,
+    this.initialAction,
+    this.liveAction,
   });
 
   @override
@@ -48,13 +56,35 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadUsage();
+    widget.liveAction?.addListener(_onLiveAction);
+    final action = widget.initialAction;
+    if (action != null) _runAction(action);
+    _onLiveAction();
   }
 
   @override
   void dispose() {
+    widget.liveAction?.removeListener(_onLiveAction);
     _lockTimer?.cancel();
     _botTimer?.cancel();
     super.dispose();
+  }
+
+  void _onLiveAction() {
+    final trigger = widget.liveAction;
+    final action = trigger?.value;
+    if (action == null) return;
+    trigger!.value = null;
+    _runAction(action);
+  }
+
+  /// ウィジェット/ショートカットからのアクション。既存の送信ロジックを1回だけ再利用する。
+  void _runAction(String action) {
+    if (action == launchActionBot) {
+      _runBot();
+    } else if (action == launchActionLock) {
+      _unlock();
+    }
   }
 
   Future<void> _loadUsage() async {
@@ -464,7 +494,12 @@ class _BigButton extends StatelessWidget {
         onPressed: onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: color,
-          textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          textStyle: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'NotoSansJP',
+            fontFamilyFallback: ['NotoSansJP'],
+          ),
         ),
         icon: busy
             ? const SizedBox(
