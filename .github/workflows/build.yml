@@ -3,10 +3,11 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -47,8 +48,15 @@ jobs:
           APK="sesame-unlock-v${VERSION}.apk"
           mv build/app/outputs/flutter-apk/app-release.apk "$APK"
           echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: sesame-unlock-apk
           path: ${{ env.APK }}
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${VERSION}" "$APK" --title "v${VERSION}" --generate-notes || gh release upload "v${VERSION}" "$APK" --clobber
