@@ -366,7 +366,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(width: 12),
                         SizedBox(
-                          width: 56,
+                          width: 95.2,
                           child: _SwipeToConfirm(
                             key: const Key('bothSwipe'),
                             enabled: _botRun == null && _lockRun == null,
@@ -595,8 +595,8 @@ class _BigButton extends StatelessWidget {
   }
 }
 
-/// 縦型 Swipe to confirm。つまみを上端から下端（100%）までドラッグで確定し、
-/// 途中で離すとアニメーションで上に戻る。縦スクロール画面では子の縦ドラッグを
+/// 縦型 Swipe to confirm。つまみを下端から上端（100%）までドラッグで確定し、
+/// 途中で離すとアニメーションで下に戻る。縦スクロール画面では子の縦ドラッグを
 /// 優先させてスクロールと競合しないようにする。
 class _SwipeToConfirm extends StatefulWidget {
   final bool enabled;
@@ -671,7 +671,7 @@ class _SwipeToConfirmState extends State<_SwipeToConfirm>
     final height = context.size?.height ?? 0;
     final travel = height - _thumbHeight;
     if (travel <= 0) return;
-    final next = (_progress + (details.primaryDelta ?? 0) / travel).clamp(
+    final next = (_progress - (details.primaryDelta ?? 0) / travel).clamp(
       0.0,
       1.0,
     );
@@ -723,7 +723,7 @@ class _SwipeToConfirmState extends State<_SwipeToConfirm>
                   ),
                 ),
                 Positioned.fill(
-                  bottom: 26,
+                  top: 26,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
@@ -733,7 +733,7 @@ class _SwipeToConfirmState extends State<_SwipeToConfirm>
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: RotatedBox(
-                          quarterTurns: 1,
+                          quarterTurns: 3,
                           child: Text(
                             _label,
                             maxLines: 1,
@@ -753,15 +753,15 @@ class _SwipeToConfirmState extends State<_SwipeToConfirm>
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 4,
+                  top: 4,
                   child: Icon(
-                    Icons.arrow_downward,
+                    Icons.arrow_upward,
                     size: 18,
                     color: theme.colorScheme.onPrimaryContainer,
                   ),
                 ),
                 Align(
-                  alignment: Alignment(0, -1 + 2 * _progress),
+                  alignment: Alignment(0, 1 - 2 * _progress),
                   child: SizedBox(
                     height: _thumbHeight,
                     child: Padding(
@@ -773,7 +773,7 @@ class _SwipeToConfirmState extends State<_SwipeToConfirm>
                         ),
                         child: const Center(
                           child: Icon(
-                            Icons.keyboard_double_arrow_down,
+                            Icons.keyboard_double_arrow_up,
                             color: Colors.white,
                             size: 26,
                           ),

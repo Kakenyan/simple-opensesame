@@ -635,15 +635,15 @@ void main() {
   });
 
   group('縦スライドで両方解錠', () {
-    Future<void> dragToBottom(WidgetTester tester) async {
+    Future<void> dragToTop(WidgetTester tester) async {
       await tester.drag(
         find.byKey(const Key('bothSwipe')),
-        const Offset(0, 220),
+        const Offset(0, -220),
       );
       await tester.pumpAndSettle();
     }
 
-    testWidgets('下端までスライド → Bot3→セサミ5の順に各POST 1回・カウンタ+2', (tester) async {
+    testWidgets('上端までスライド → Bot3→セサミ5の順に各POST 1回・カウンタ+2', (tester) async {
       final log = <http.Request>[];
       final storage = await pumpHome(
         tester,
@@ -652,8 +652,8 @@ void main() {
       );
 
       expect(find.text('スライドで両方解錠'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
-      await dragToBottom(tester);
+      expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+      await dragToTop(tester);
 
       expect(find.byType(AlertDialog), findsNothing);
       expect(log.length, 2);
@@ -684,31 +684,31 @@ void main() {
       );
     });
 
-    testWidgets('途中で離す → 0回のまま、つまみがアニメーションで上に戻る', (tester) async {
+    testWidgets('途中で離す → 0回のまま、つまみがアニメーションで下に戻る', (tester) async {
       final log = <http.Request>[];
       final storage = await pumpHome(
         tester,
         config: buildConfig(botScript: 0),
         client: mockClient(log),
       );
-      final thumb = find.byIcon(Icons.keyboard_double_arrow_down);
-      final top = tester.getTopLeft(thumb).dy;
+      final thumb = find.byIcon(Icons.keyboard_double_arrow_up);
+      final bottom = tester.getTopLeft(thumb).dy;
 
-      // travel は 164 - 44 = 120。半分だけ下げて離す。
+      // travel は 164 - 44 = 120。半分だけ上げて離す。
       final gesture = await tester.startGesture(
         tester.getCenter(find.byKey(const Key('bothSwipe'))),
       );
-      await gesture.moveBy(const Offset(0, 60));
+      await gesture.moveBy(const Offset(0, -60));
       await tester.pump();
-      expect(tester.getTopLeft(thumb).dy, greaterThan(top));
+      expect(tester.getTopLeft(thumb).dy, lessThan(bottom));
       expect(log, isEmpty);
 
       await gesture.up();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
-      expect(tester.getTopLeft(thumb).dy, greaterThan(top));
+      expect(tester.getTopLeft(thumb).dy, lessThan(bottom));
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(thumb).dy, moreOrLessEquals(top));
+      expect(tester.getTopLeft(thumb).dy, moreOrLessEquals(bottom));
       expect(log, isEmpty);
       expect(await storage.usageCount(), 0);
       expect(find.text('少し待ってください'), findsNothing);
@@ -733,7 +733,7 @@ void main() {
             client: client,
           );
 
-          await dragToBottom(tester);
+          await dragToTop(tester);
 
           expect(log.length, 2);
           expect(log[0].url.path, '/api/sesame2/$botUuid/cmd');
@@ -787,6 +787,7 @@ void main() {
       expect(swipeRect.top, moreOrLessEquals(botRect.top));
       expect(swipeRect.bottom, moreOrLessEquals(lockRect.bottom));
       expect(swipeRect.height, moreOrLessEquals(lockRect.bottom - botRect.top));
+      expect(swipeRect.width, moreOrLessEquals(95.2));
       // ボタンはスライダー分狭くなる（カードの横には伸びない）。
       expect(lockRect.right, lessThan(swipeRect.left));
       expect(botRect.width, lessThan(360 - 32));
@@ -807,7 +808,7 @@ void main() {
 
       await tester.drag(
         find.byKey(const Key('bothSwipe')),
-        const Offset(0, 220),
+        const Offset(0, -220),
       );
       await tester.pump();
       expect(log.length, 1);
@@ -817,7 +818,7 @@ void main() {
       // 実行中の再ドラッグでは送信されない。
       await tester.drag(
         find.byKey(const Key('bothSwipe')),
-        const Offset(0, 220),
+        const Offset(0, -220),
       );
       await tester.pump();
       expect(log.length, 1);
@@ -837,12 +838,12 @@ void main() {
         client: mockClient(log),
       );
 
-      await dragToBottom(tester);
+      await dragToTop(tester);
       expect(log.length, 2);
 
       await tester.drag(
         find.byKey(const Key('bothSwipe')),
-        const Offset(0, 220),
+        const Offset(0, -220),
       );
       await tester.pump();
       expect(find.text('少し待ってください'), findsOneWidget);
@@ -862,7 +863,7 @@ void main() {
       expect(scrollable.position.maxScrollExtent, greaterThan(0));
       final before = scrollable.position.pixels;
 
-      await dragToBottom(tester);
+      await dragToTop(tester);
 
       expect(log.length, 2);
       expect(scrollable.position.pixels, before);
