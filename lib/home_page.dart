@@ -1,6 +1,8 @@
 import 'dart:async';
 
 // ignore: deprecated_member_use
+import 'package:flutter/gestures.dart' show DragStartBehavior;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'models.dart';
@@ -117,6 +119,29 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<ApiResult> _sendLockCmd() async {
+    // 送信直前に +1（ローカルで弾いたタップはここに来ない）。
+    await widget.storage.recordUsage();
+    return widget.api.sendCmd(
+      apiKey: _config.apiKey,
+      uuid: _config.lock.uuid,
+      secret: _config.lock.secret,
+      cmd: 83,
+      historyTag: 'app-unlock',
+    );
+  }
+
+  Future<ApiResult> _sendBotCmd(BotConfig bot) async {
+    await widget.storage.recordUsage();
+    return widget.api.sendCmd(
+      apiKey: _config.apiKey,
+      uuid: bot.uuid,
+      secret: bot.secret,
+      cmd: 170 + bot.script,
+      historyTag: 'app-bot${bot.script}',
+    );
+  }
+
   Future<void> _unlock() async {
     if (_lockRun != null || _lockCooling) {
       _wait();
@@ -126,15 +151,7 @@ class _HomePageState extends State<HomePage> {
       _lockRun = _Run.cmd;
       _message = null;
     });
-    // 送信直前に +1（ローカルで弾いたタップはここに来ない）。
-    await widget.storage.recordUsage();
-    final result = await widget.api.sendCmd(
-      apiKey: _config.apiKey,
-      uuid: _config.lock.uuid,
-      secret: _config.lock.secret,
-      cmd: 83,
-      historyTag: 'app-unlock',
-    );
+    final result = await _sendLockCmd();
     if (!mounted) return;
     setState(() => _lockRun = null);
     _note(
@@ -156,21 +173,53 @@ class _HomePageState extends State<HomePage> {
       _botRun = _Run.cmd;
       _message = null;
     });
-    await widget.storage.recordUsage();
-    final result = await widget.api.sendCmd(
-      apiKey: _config.apiKey,
-      uuid: bot.uuid,
-      secret: bot.secret,
-      cmd: 170 + bot.script,
-      historyTag: 'app-bot${bot.script}',
-    );
+    final result = await _sendBotCmd(bot);
     if (!mounted) return;
     setState(() => _botRun = null);
     _note(
-      result.ok ? 'オートロックを解錠しました（動作はクラウドから確認できません）' : sendErrorText(result.code),
+      result.ok
+          ? 'オートロックを解錠しました（動作はクラウドから確認できません）'
+          : sendErrorText(result.code),
       error: !result.ok,
     );
     _startCooldown(bot: true);
+    _loadUsage();
+  }
+
+  /// スライダー確定: Bot 3 → セサミ5 の順に逐次1回ずつ送信する。
+  /// 片方が失敗してももう片方は実行し、結果を区別して表示する（自動リトライなし）。
+  Future<void> _runBoth() async {
+    final bot = _config.bot;
+    if (bot == null) return;
+    if (_botRun != null || _lockRun != null || _botCooling || _lockCooling) {
+      _wait();
+      return;
+    }
+    setState(() {
+      _botRun = _Run.cmd;
+      _lockRun = _Run.cmd;
+      _message = null;
+    });
+    final botResult = await _sendBotCmd(bot);
+    final lockResult = await _sendLockCmd();
+    if (!mounted) return;
+    setState(() {
+      _botRun = null;
+      _lockRun = null;
+    });
+    _note(
+      [
+        botResult.ok
+            ? 'オートロックを解錠しました（動作はクラウドから確認できません）'
+            : 'オートロックを解錠できませんでした：${sendErrorText(botResult.code)}',
+        lockResult.ok
+            ? '家の鍵を解錠しました（ドアの前でご確認ください）'
+            : '家の鍵を解錠できませんでした：${sendErrorText(lockResult.code)}',
+      ].join('\n'),
+      error: !botResult.ok || !lockResult.ok,
+    );
+    _startCooldown(bot: true);
+    _startCooldown(bot: false);
     _loadUsage();
   }
 
@@ -286,6 +335,48 @@ class _HomePageState extends State<HomePage> {
                     onTap: _botRun == null ? _checkBot : null,
                   );
 
+            final lockButton = _BigButton(
+              label: '家の鍵',
+              icon: Icons.lock_open,
+              busy: _lockRun == _Run.cmd,
+              color: theme.colorScheme.primary,
+              onPressed: _lockRun == null ? _unlock : null,
+            );
+            final buttons = bot == null
+                ? lockButton
+                : IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _BigButton(
+                                label: 'オートロック',
+                                icon: Icons.smart_toy,
+                                busy: _botRun == _Run.cmd,
+                                color: Colors.orange.shade800,
+                                onPressed: _botRun == null ? _runBot : null,
+                              ),
+                              const SizedBox(height: 12),
+                              lockButton,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 56,
+                          child: _SwipeToConfirm(
+                            key: const Key('bothSwipe'),
+                            enabled: _botRun == null && _lockRun == null,
+                            onConfirmed: _runBoth,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: ConstrainedBox(
@@ -298,23 +389,7 @@ class _HomePageState extends State<HomePage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (bot != null) ...[
-                      _BigButton(
-                        label: 'オートロックを解錠',
-                        icon: Icons.smart_toy,
-                        busy: _botRun == _Run.cmd,
-                        color: Colors.orange.shade800,
-                        onPressed: _botRun == null ? _runBot : null,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    _BigButton(
-                      label: '家の鍵を解錠',
-                      icon: Icons.lock_open,
-                      busy: _lockRun == _Run.cmd,
-                      color: theme.colorScheme.primary,
-                      onPressed: _lockRun == null ? _unlock : null,
-                    ),
+                    buttons,
                     if (_message != null) ...[
                       const SizedBox(height: 16),
                       Text(
@@ -511,7 +586,206 @@ class _BigButton extends StatelessWidget {
                 ),
               )
             : Icon(icon, size: 28),
-        label: Text(label),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1),
+        ),
+      ),
+    );
+  }
+}
+
+/// 縦型 Swipe to confirm。つまみを上端から下端（100%）までドラッグで確定し、
+/// 途中で離すとアニメーションで上に戻る。縦スクロール画面では子の縦ドラッグを
+/// 優先させてスクロールと競合しないようにする。
+class _SwipeToConfirm extends StatefulWidget {
+  final bool enabled;
+  final VoidCallback? onConfirmed;
+
+  const _SwipeToConfirm({
+    super.key,
+    required this.enabled,
+    required this.onConfirmed,
+  });
+
+  @override
+  State<_SwipeToConfirm> createState() => _SwipeToConfirmState();
+}
+
+class _SwipeToConfirmState extends State<_SwipeToConfirm>
+    with SingleTickerProviderStateMixin {
+  static const double _thumbHeight = 44;
+  static const String _label = 'スライドで両方解錠';
+
+  double _progress = 0;
+  double _backFrom = 0;
+  bool _fired = false;
+  late final AnimationController _back = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  )..addListener(_onBackTick);
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SwipeToConfirm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) {
+      _back.stop();
+      _progress = 0;
+      _fired = false;
+    }
+  }
+
+  void _onBackTick() {
+    if (!mounted) return;
+    setState(() => _progress = _backFrom * (1 - _back.value));
+  }
+
+  void _startBack() {
+    if (_progress <= 0) return;
+    _backFrom = _progress;
+    _back.forward(from: 0);
+  }
+
+  void _fire({required bool fromDrag}) {
+    if (!widget.enabled) return;
+    if (fromDrag && _fired) return;
+    if (fromDrag) _fired = true;
+    _back.stop();
+    setState(() => _progress = 0);
+    widget.onConfirmed?.call();
+  }
+
+  void _onDragStart(DragStartDetails _) {
+    _back.stop();
+    _fired = false;
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (!widget.enabled || _fired) return;
+    final height = context.size?.height ?? 0;
+    final travel = height - _thumbHeight;
+    if (travel <= 0) return;
+    final next = (_progress + (details.primaryDelta ?? 0) / travel).clamp(
+      0.0,
+      1.0,
+    );
+    if (next >= 1.0) {
+      _fire(fromDrag: true);
+    } else {
+      setState(() => _progress = next);
+    }
+  }
+
+  void _onDragEnd(DragEndDetails _) {
+    _fired = false;
+    _startBack();
+  }
+
+  void _onDragCancel() {
+    _fired = false;
+    _startBack();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final enabled = widget.enabled;
+    return Semantics(
+      button: true,
+      container: true,
+      enabled: enabled,
+      label: _label,
+      hint: 'タップでも両方解錠できます',
+      onTap: enabled ? () => _fire(fromDrag: false) : null,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
+          onVerticalDragStart: enabled ? _onDragStart : null,
+          onVerticalDragUpdate: enabled ? _onDragUpdate : null,
+          onVerticalDragEnd: enabled ? _onDragEnd : null,
+          onVerticalDragCancel: enabled ? _onDragCancel : null,
+          child: Opacity(
+            opacity: enabled ? 1 : 0.4,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                Positioned.fill(
+                  bottom: 26,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 6,
+                    ),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: RotatedBox(
+                          quarterTurns: 1,
+                          child: Text(
+                            _label,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'NotoSansJP',
+                              fontFamilyFallback: const ['NotoSansJP'],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 4,
+                  child: Icon(
+                    Icons.arrow_downward,
+                    size: 18,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                Align(
+                  alignment: Alignment(0, -1 + 2 * _progress),
+                  child: SizedBox(
+                    height: _thumbHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.keyboard_double_arrow_down,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

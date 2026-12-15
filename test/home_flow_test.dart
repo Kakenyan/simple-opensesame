@@ -104,9 +104,8 @@ Future<Storage> pumpHome(
   await tester.pumpWidget(
     MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
       home: HomePage(
@@ -153,7 +152,7 @@ void main() {
         client: mockClient(log),
       );
 
-      await tester.tap(find.text('家の鍵を解錠'));
+      await tester.tap(find.text('家の鍵'));
       await tester.pump();
       // 解錠に確認ダイアログは出さない。
       expect(find.byType(AlertDialog), findsNothing);
@@ -194,8 +193,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('家の鍵を解錠'), findsOneWidget);
-      expect(find.text('オートロックを解錠'), findsNothing);
+      expect(find.text('家の鍵'), findsOneWidget);
+      expect(find.text('オートロック'), findsNothing);
       expect(log, isEmpty);
 
       await tester.pump(const Duration(seconds: 30));
@@ -227,7 +226,7 @@ void main() {
 
       expect(log, isEmpty);
       expect(store.data[kLockUuid], lockUuid);
-      expect(find.text('家の鍵を解錠'), findsOneWidget);
+      expect(find.text('家の鍵'), findsOneWidget);
     });
 
     testWidgets('ロックカードタップ → GET 1回・POST 0回、状態・電池・取得時刻', (tester) async {
@@ -273,10 +272,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls, 2);
       expect(find.text('状態: 施錠'), findsOneWidget);
-      expect(
-        find.text('セサミ5の状態を取得できませんでした（前回値を表示）'),
-        findsOneWidget,
-      );
+      expect(find.text('セサミ5の状態を取得できませんでした（前回値を表示）'), findsOneWidget);
     });
 
     testWidgets('連打5回 → POST 1回、クールダウン中は0回、3秒後に再送可', (tester) async {
@@ -288,19 +284,19 @@ void main() {
       );
 
       for (var i = 0; i < 5; i++) {
-        await tester.tap(find.text('家の鍵を解錠'));
+        await tester.tap(find.text('家の鍵'));
       }
       await tester.pumpAndSettle();
       expect(log.length, 1);
 
-      await tester.tap(find.text('家の鍵を解錠'));
+      await tester.tap(find.text('家の鍵'));
       await tester.pump();
       expect(find.text('少し待ってください'), findsOneWidget);
       expect(log.length, 1);
       expect(await storage.usageCount(), 1);
 
       await tester.pump(const Duration(seconds: 4));
-      await tester.tap(find.text('家の鍵を解錠'));
+      await tester.tap(find.text('家の鍵'));
       await tester.pumpAndSettle();
       expect(log.length, 2);
     });
@@ -313,7 +309,7 @@ void main() {
         client: mockClient(log, status: 403),
       );
 
-      await tester.tap(find.text('家の鍵を解錠'));
+      await tester.tap(find.text('家の鍵'));
       await tester.pumpAndSettle();
 
       expect(log.length, 1);
@@ -336,7 +332,7 @@ void main() {
           client: mockClient(log, error: failure),
         );
 
-        await tester.tap(find.text('家の鍵を解錠'));
+        await tester.tap(find.text('家の鍵'));
         await tester.pumpAndSettle();
 
         expect(log.length, 1);
@@ -358,7 +354,7 @@ void main() {
           config: buildConfig(),
           client: mockClient(<http.Request>[], status: entry.key),
         );
-        await tester.tap(find.text('家の鍵を解錠'));
+        await tester.tap(find.text('家の鍵'));
         await tester.pumpAndSettle();
         expect(find.text(entry.value), findsOneWidget);
       });
@@ -384,7 +380,10 @@ void main() {
       expect(req.headers['x-api-key'], testApiKey);
       final body = jsonDecode(req.body) as Map<String, dynamic>;
       expect(body['cmd'], 83);
-      expect(utf8.decode(base64.decode(body['history'] as String)), 'app-unlock');
+      expect(
+        utf8.decode(base64.decode(body['history'] as String)),
+        'app-unlock',
+      );
       expect(await storage.usageCount(), 1);
 
       // 再ビルド・ポーリング・リトライで追加実行されない。
@@ -407,10 +406,7 @@ void main() {
       expect(log.single.url.path, '/api/sesame2/$botUuid/cmd');
       final body = jsonDecode(log.single.body) as Map<String, dynamic>;
       expect(body['cmd'], 173);
-      expect(
-        utf8.decode(base64.decode(body['history'] as String)),
-        'app-bot3',
-      );
+      expect(utf8.decode(base64.decode(body['history'] as String)), 'app-bot3');
     });
 
     testWidgets('HomePage bot 初期アクション（Bot未設定）→ 0回', (tester) async {
@@ -440,7 +436,9 @@ void main() {
       expect(log, isEmpty);
     });
 
-    testWidgets('SesameUnlockApp lock 初期アクション → POST 1回・GET 0回', (tester) async {
+    testWidgets('SesameUnlockApp lock 初期アクション → POST 1回・GET 0回', (
+      tester,
+    ) async {
       final log = <http.Request>[];
       await tester.pumpWidget(
         SesameUnlockApp(
@@ -550,7 +548,7 @@ void main() {
         config: buildConfig(),
         client: mockClient(<http.Request>[]),
       );
-      expect(find.text('オートロックを解錠'), findsNothing);
+      expect(find.text('オートロック'), findsNothing);
     });
 
     testWidgets('ボタンは上=オートロック、下=家の鍵', (tester) async {
@@ -560,8 +558,8 @@ void main() {
         client: mockClient(<http.Request>[]),
       );
       expect(
-        tester.getTopLeft(find.text('オートロックを解錠')).dy,
-        lessThan(tester.getTopLeft(find.text('家の鍵を解錠')).dy),
+        tester.getTopLeft(find.text('オートロック')).dy,
+        lessThan(tester.getTopLeft(find.text('家の鍵')).dy),
       );
       expect(find.text('セサミ5 を解錠'), findsNothing);
       expect(find.text('Bot 3 を起動'), findsNothing);
@@ -575,7 +573,7 @@ void main() {
         client: mockClient(log),
       );
 
-      await tester.tap(find.text('オートロックを解錠'));
+      await tester.tap(find.text('オートロック'));
       await tester.pump();
       expect(find.byType(AlertDialog), findsNothing);
 
@@ -594,7 +592,7 @@ void main() {
           client: mockClient(log),
         );
 
-        await tester.tap(find.text('オートロックを解錠'));
+        await tester.tap(find.text('オートロック'));
         await tester.pumpAndSettle();
 
         expect(log.length, 1);
@@ -619,20 +617,287 @@ void main() {
         client: mockClient(log),
       );
 
-      await tester.tap(find.text('オートロックを解錠'));
+      await tester.tap(find.text('オートロック'));
       await tester.pumpAndSettle();
       expect(log.length, 1);
 
       await tester.pump(const Duration(seconds: 4));
-      await tester.tap(find.text('オートロックを解錠'));
+      await tester.tap(find.text('オートロック'));
       await tester.pump();
       expect(find.text('少し待ってください'), findsOneWidget);
       expect(log.length, 1);
 
       await tester.pump(const Duration(seconds: 2));
-      await tester.tap(find.text('オートロックを解錠'));
+      await tester.tap(find.text('オートロック'));
       await tester.pumpAndSettle();
       expect(log.length, 2);
+    });
+  });
+
+  group('縦スライドで両方解錠', () {
+    Future<void> dragToBottom(WidgetTester tester) async {
+      await tester.drag(
+        find.byKey(const Key('bothSwipe')),
+        const Offset(0, 220),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('下端までスライド → Bot3→セサミ5の順に各POST 1回・カウンタ+2', (tester) async {
+      final log = <http.Request>[];
+      final storage = await pumpHome(
+        tester,
+        config: buildConfig(botScript: 3),
+        client: mockClient(log),
+      );
+
+      expect(find.text('スライドで両方解錠'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+      await dragToBottom(tester);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(log.length, 2);
+      expect(log[0].method, 'POST');
+      expect(log[0].url.path, '/api/sesame2/$botUuid/cmd');
+      final botBody = jsonDecode(log[0].body) as Map<String, dynamic>;
+      expect(botBody['cmd'], 173);
+      expect(
+        utf8.decode(base64.decode(botBody['history'] as String)),
+        'app-bot3',
+      );
+      expect(log[1].method, 'POST');
+      expect(log[1].url.path, '/api/sesame2/$lockUuid/cmd');
+      final lockBody = jsonDecode(log[1].body) as Map<String, dynamic>;
+      expect(lockBody['cmd'], 83);
+      expect(
+        utf8.decode(base64.decode(lockBody['history'] as String)),
+        'app-unlock',
+      );
+      expect(await storage.usageCount(), 2);
+      expect(find.text('今月の送信 2 / 1,000（目安）'), findsOneWidget);
+      expect(
+        find.text(
+          'オートロックを解錠しました（動作はクラウドから確認できません）\n'
+          '家の鍵を解錠しました（ドアの前でご確認ください）',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('途中で離す → 0回のまま、つまみがアニメーションで上に戻る', (tester) async {
+      final log = <http.Request>[];
+      final storage = await pumpHome(
+        tester,
+        config: buildConfig(botScript: 0),
+        client: mockClient(log),
+      );
+      final thumb = find.byIcon(Icons.keyboard_double_arrow_down);
+      final top = tester.getTopLeft(thumb).dy;
+
+      // travel は 164 - 44 = 120。半分だけ下げて離す。
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('bothSwipe'))),
+      );
+      await gesture.moveBy(const Offset(0, 60));
+      await tester.pump();
+      expect(tester.getTopLeft(thumb).dy, greaterThan(top));
+      expect(log, isEmpty);
+
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getTopLeft(thumb).dy, greaterThan(top));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(thumb).dy, moreOrLessEquals(top));
+      expect(log, isEmpty);
+      expect(await storage.usageCount(), 0);
+      expect(find.text('少し待ってください'), findsNothing);
+    });
+
+    for (final failBot in [true, false]) {
+      testWidgets(
+        failBot
+            ? 'Bot失敗でも家の鍵は実行し、結果を区別表示（再送なし）'
+            : '家の鍵失敗でもBotは実行し、結果を区別表示（再送なし）',
+        (tester) async {
+          final log = <http.Request>[];
+          final client = MockClient((request) async {
+            log.add(request);
+            final isBot = request.url.path.contains(botUuid);
+            if (isBot == failBot) return http.Response('', 500);
+            return http.Response('{}', 200);
+          });
+          final storage = await pumpHome(
+            tester,
+            config: buildConfig(botScript: 1),
+            client: client,
+          );
+
+          await dragToBottom(tester);
+
+          expect(log.length, 2);
+          expect(log[0].url.path, '/api/sesame2/$botUuid/cmd');
+          expect(log[1].url.path, '/api/sesame2/$lockUuid/cmd');
+          expect(await storage.usageCount(), 2);
+          final botLine = failBot
+              ? 'オートロックを解錠できませんでした：送信できませんでした（HTTP 500）'
+              : 'オートロックを解錠しました（動作はクラウドから確認できません）';
+          final lockLine = failBot
+              ? '家の鍵を解錠しました（ドアの前でご確認ください）'
+              : '家の鍵を解錠できませんでした：送信できませんでした（HTTP 500）';
+          expect(find.text('$botLine\n$lockLine'), findsOneWidget);
+
+          await tester.pump(const Duration(seconds: 30));
+          expect(log.length, 2);
+        },
+      );
+    }
+
+    testWidgets('Bot未設定 → スライダーなし、ボタンは従来幅', (tester) async {
+      setDisplay(tester, const Size(360, 640));
+      await pumpHome(
+        tester,
+        config: buildConfig(),
+        client: mockClient(<http.Request>[]),
+      );
+
+      expect(find.byKey(const Key('bothSwipe')), findsNothing);
+      expect(find.text('スライドで両方解錠'), findsNothing);
+      expect(find.text('オートロック'), findsNothing);
+      expect(find.text('家の鍵'), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(FilledButton)).width,
+        moreOrLessEquals(360 - 32),
+      );
+    });
+
+    testWidgets('スライダー高さ = 2ボタン分（上端〜下端）', (tester) async {
+      setDisplay(tester, const Size(360, 800));
+      await pumpHome(
+        tester,
+        config: buildConfig(botScript: 0),
+        client: mockClient(<http.Request>[]),
+      );
+
+      final buttons = find.byType(FilledButton);
+      expect(buttons, findsNWidgets(2));
+      final botRect = tester.getRect(buttons.at(0));
+      final lockRect = tester.getRect(buttons.at(1));
+      final swipeRect = tester.getRect(find.byKey(const Key('bothSwipe')));
+      expect(swipeRect.top, moreOrLessEquals(botRect.top));
+      expect(swipeRect.bottom, moreOrLessEquals(lockRect.bottom));
+      expect(swipeRect.height, moreOrLessEquals(lockRect.bottom - botRect.top));
+      // ボタンはスライダー分狭くなる（カードの横には伸びない）。
+      expect(lockRect.right, lessThan(swipeRect.left));
+      expect(botRect.width, lessThan(360 - 32));
+    });
+
+    testWidgets('実行中はスライダーと両ボタンを無効化、完了後に再有効化', (tester) async {
+      final log = <http.Request>[];
+      final gate = Completer<http.Response>();
+      await pumpHome(
+        tester,
+        config: buildConfig(botScript: 2),
+        client: MockClient((request) {
+          log.add(request);
+          if (request.url.path.contains(botUuid)) return gate.future;
+          return Future.value(http.Response('{}', 200));
+        }),
+      );
+
+      await tester.drag(
+        find.byKey(const Key('bothSwipe')),
+        const Offset(0, 220),
+      );
+      await tester.pump();
+      expect(log.length, 1);
+      final busy = tester.widgetList<FilledButton>(find.byType(FilledButton));
+      expect(busy.every((b) => b.onPressed == null), isTrue);
+
+      // 実行中の再ドラッグでは送信されない。
+      await tester.drag(
+        find.byKey(const Key('bothSwipe')),
+        const Offset(0, 220),
+      );
+      await tester.pump();
+      expect(log.length, 1);
+
+      gate.complete(http.Response('{}', 200));
+      await tester.pumpAndSettle();
+      expect(log.length, 2);
+      final after = tester.widgetList<FilledButton>(find.byType(FilledButton));
+      expect(after.every((b) => b.onPressed != null), isTrue);
+    });
+
+    testWidgets('クールダウン中は送信せず「少し待ってください」', (tester) async {
+      final log = <http.Request>[];
+      final storage = await pumpHome(
+        tester,
+        config: buildConfig(botScript: 0),
+        client: mockClient(log),
+      );
+
+      await dragToBottom(tester);
+      expect(log.length, 2);
+
+      await tester.drag(
+        find.byKey(const Key('bothSwipe')),
+        const Offset(0, 220),
+      );
+      await tester.pump();
+      expect(find.text('少し待ってください'), findsOneWidget);
+      expect(log.length, 2);
+      expect(await storage.usageCount(), 2);
+    });
+
+    testWidgets('スクロール可能でも縦ドラッグでページがスクロールしない', (tester) async {
+      setDisplay(tester, const Size(320, 480));
+      final log = <http.Request>[];
+      await pumpHome(
+        tester,
+        config: buildConfig(botScript: 0),
+        client: mockClient(log),
+      );
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+      final before = scrollable.position.pixels;
+
+      await dragToBottom(tester);
+
+      expect(log.length, 2);
+      expect(scrollable.position.pixels, before);
+    });
+
+    testWidgets('スライダーはSemanticsでボタン操作できる', (tester) async {
+      final handle = tester.ensureSemantics();
+      final log = <http.Request>[];
+      final storage = await pumpHome(
+        tester,
+        config: buildConfig(botScript: 4),
+        client: mockClient(log),
+      );
+
+      final swipe = find.bySemanticsLabel('スライドで両方解錠');
+      expect(swipe, findsOneWidget);
+      final node = tester.getSemantics(swipe);
+      expect(
+        node,
+        isSemantics(
+          label: 'スライドで両方解錠',
+          isButton: true,
+          hasTapAction: true,
+          isEnabled: true,
+        ),
+      );
+      expect(node.hint, contains('両方解錠'));
+
+      tester.semantics.tap(find.semantics.byLabel('スライドで両方解錠'));
+      await tester.pumpAndSettle();
+      expect(log.length, 2);
+      expect(log[0].url.path, '/api/sesame2/$botUuid/cmd');
+      expect(log[1].url.path, '/api/sesame2/$lockUuid/cmd');
+      expect(await storage.usageCount(), 2);
+      handle.dispose();
     });
   });
 
@@ -921,7 +1186,7 @@ void main() {
         }),
       );
 
-      await tester.tap(find.text('家の鍵を解錠'));
+      await tester.tap(find.text('家の鍵'));
       await tester.pump();
       expect(log.length, 1);
 
@@ -956,10 +1221,7 @@ void main() {
       // 失敗しても送信分は +1（成功1 + 失敗1）
       expect(await storage.usageCount(), 2);
       expect(find.text('電池: 94%'), findsOneWidget);
-      expect(
-        find.text('セサミ5の状態を取得できませんでした（前回値を表示）'),
-        findsOneWidget,
-      );
+      expect(find.text('セサミ5の状態を取得できませんでした（前回値を表示）'), findsOneWidget);
     });
 
     testWidgets('初回失敗 → 前回値の注記なし、状態は未確認', (tester) async {
@@ -990,7 +1252,7 @@ void main() {
       );
 
       expect(find.byKey(const Key('cardBot')), findsNothing);
-      expect(find.text('オートロックを解錠'), findsNothing);
+      expect(find.text('オートロック'), findsNothing);
       expect(
         tester.getSize(find.byKey(const Key('cardLock'))).width,
         moreOrLessEquals(360 - 32),
@@ -1044,7 +1306,10 @@ void main() {
       expect(bot.dy, greaterThan(lock.dy));
       expect(tester.takeException(), isNull);
       expect(
-        tester.state<ScrollableState>(find.byType(Scrollable)).position.maxScrollExtent,
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
         greaterThan(0),
       );
     });
@@ -1064,7 +1329,10 @@ void main() {
       expect(bot.dy, greaterThan(lock.dy));
       expect(tester.takeException(), isNull);
       expect(
-        tester.state<ScrollableState>(find.byType(Scrollable)).position.maxScrollExtent,
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
         greaterThan(0),
       );
     });
@@ -1078,12 +1346,12 @@ void main() {
       );
 
       final bodyTop = tester.getRect(find.byType(AppBar)).bottom;
+      expect(tester.getTopLeft(topButton()).dy, moreOrLessEquals(bodyTop + 16));
       expect(
-        tester.getTopLeft(topButton()).dy,
-        moreOrLessEquals(bodyTop + 16),
-      );
-      expect(
-        tester.state<ScrollableState>(find.byType(Scrollable)).position.maxScrollExtent,
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
         greaterThan(0),
       );
     });
@@ -1337,7 +1605,7 @@ void main() {
         config: buildConfig(),
         client: mockClient(log, status: 500),
       );
-      await tester.tap(find.text('家の鍵を解錠'));
+      await tester.tap(find.text('家の鍵'));
       await tester.pumpAndSettle();
       expect(await storage.usageCount(), 1);
       expect(find.text('今月の送信 1 / 1,000（目安）'), findsOneWidget);

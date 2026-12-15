@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_bot">オートロックを解錠</string>
-    <string name="widget_lock">家の鍵を解錠</string>
-    <string name="shortcut_bot_short">Bot解錠</string>
-    <string name="shortcut_bot_long">オートロックを解錠</string>
-    <string name="shortcut_lock_short">家の鍵解錠</string>
-    <string name="shortcut_lock_long">家の鍵を解錠</string>
+    <string name="widget_bot">オートロック</string>
+    <string name="widget_lock">家の鍵</string>
+    <string name="shortcut_bot_short">オートロック</string>
+    <string name="shortcut_bot_long">オートロック</string>
+    <string name="shortcut_lock_short">家の鍵</string>
+    <string name="shortcut_lock_long">家の鍵</string>
 </resources>
