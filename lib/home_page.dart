@@ -722,17 +722,17 @@ class _SwipeToConfirmState extends State<_SwipeToConfirm>
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
+                // つまみ（初期位置=下端）の上だけを使う。ドラッグ中の重なりは許容。
                 Positioned.fill(
-                  top: 26,
+                  top: 22,
+                  bottom: _thumbHeight + 2,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 6,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: RotatedBox(
+                          key: const Key('swipeLabel'),
                           quarterTurns: 3,
                           child: Text(
                             _label,
@@ -763,6 +763,7 @@ class _SwipeToConfirmState extends State<_SwipeToConfirm>
                 Align(
                   alignment: Alignment(0, 1 - 2 * _progress),
                   child: SizedBox(
+                    key: const Key('swipeThumb'),
                     height: _thumbHeight,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),

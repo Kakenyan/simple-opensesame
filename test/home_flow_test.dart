@@ -684,6 +684,26 @@ void main() {
       );
     });
 
+    testWidgets('初期表示でラベル全文がつまみより上に出る（隠れない）', (tester) async {
+      setDisplay(tester, const Size(360, 800));
+      await pumpHome(
+        tester,
+        config: buildConfig(botScript: 0),
+        client: mockClient(<http.Request>[]),
+      );
+
+      final swipeRect = tester.getRect(find.byKey(const Key('bothSwipe')));
+      final labelRect = tester.getRect(find.byKey(const Key('swipeLabel')));
+      final thumbRect = tester.getRect(find.byKey(const Key('swipeThumb')));
+
+      // つまみは初期表示で下端にある。
+      expect(thumbRect.bottom, moreOrLessEquals(swipeRect.bottom));
+      // ラベルは上端矢印とつまみの間の空き領域に収まる。
+      expect(labelRect.top, greaterThanOrEqualTo(swipeRect.top));
+      expect(labelRect.bottom, lessThanOrEqualTo(thumbRect.top));
+      expect(labelRect.overlaps(thumbRect), isFalse);
+    });
+
     testWidgets('途中で離す → 0回のまま、つまみがアニメーションで下に戻る', (tester) async {
       final log = <http.Request>[];
       final storage = await pumpHome(
